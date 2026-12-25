@@ -47,7 +47,7 @@ The Dart client maps the operations below. Regression tests exercise routes usin
 
 - Polling retries only through explicit repeated GETs while subscribed; no chargeable mutation is replayed. HTTP timeout is not a server-side cancel.
 - SSE is based on the [separate streaming guide](https://replicate.com/docs/topics/predictions/streaming/), and is not included in the 36-operation count. Supported model events output/error/done, wire framing, premature EOF and timeout are mock-tested. The legacy documented authenticated stream host is allowlisted; signed stream URLs omit the provider token. Proxy mode requires same-origin stream URLs and server implementation.
-- Account credentials, actual provider CORS policy and authenticated live model calls were not tested or used. Browser JS compilation is not a real Flutter device/browser service integration test.
+- Account credentials, actual provider CORS policy and authenticated live model calls were not tested or used. Browser JS compilation is not a real Flutter device/browser service integration test. Older buffered browser HTTP transports cannot guarantee progressive delivery; browser SSE requires a streaming-capable HTTP client and an unbuffered backend.
 - Prediction/model/version/collection objects are typed; the remaining resources expose JSON objects. File operations are buffered in memory; no large streaming upload/download, generalized output-file wrapper, webhook signature verifier or automatic SSE reconnection is offered.
 - Webhooks are submitted in prediction/training requests; validation of incoming webhook signatures remains the consuming backend's responsibility.
 - Provider limits, retention, resource permissions and model availability remain provider-controlled.

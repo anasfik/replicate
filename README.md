@@ -138,12 +138,12 @@ await for (final event in client.predictions.stream(prediction)) {
 The SSE stream emits output, error, and done events. Its text data is not
 automatically treated as JSON; use `event.jsonData` only for JSON events.
 The stream stops on done; an early EOF or provider timeout is reported
-as an error. The SDK does not replay events or reconnect automatically.
+as an error. The SDK does not replay events or reconnect automatically. Progressive delivery on Flutter Web depends on an HTTP client and backend that stream response bodies without buffering (older `package:http` browser transports may buffer). Use a current Fetch-based transport for browser SSE.
 
 ## API coverage
 
 The client wraps the paths and HTTP operations in the [public OpenAPI
-schema](https://api.replicate.com/openapi.json) reviewed 2026-12-25: 26 paths and 36 HTTP operations. See [API coverage](docs/API_COVERAGE.md) for the exact route mapping and limitations.
+schema](https://api.replicate.com/openapi.json) reviewed 2026-12-25: 26 paths and 36 HTTP operations. See [API coverage](doc/API_COVERAGE.md) for the exact route mapping and limitations.
 Predictions, models, model versions and collections expose typed models;
 other resources use JSON maps so provider-added fields are retained.
 

@@ -1,0 +1,62 @@
+name: Publish Replicate 2.0.0 to pub.dev
+
+# A one-release workflow, not an automatic publisher for future versions.
+on:
+  push:
+    tags:
+      - 'v2.0.0'
+
+permissions: {}
+
+concurrency:
+  group: replicate-pubdev-2.0.0
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'anasfik/replicate' && github.ref == 'refs/tags/v2.0.0' && !github.event.deleted
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        sdk: ['3.3.4', '3.14.5']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release target
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)"
+          test "$(sed -n 's/^name: *//p' pubspec.yaml)" = replicate
+          test "$(sed -n 's/^version: *//p' pubspec.yaml)" = 2.0.0
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
+        with:
+          sdk: ${{ matrix.sdk }}
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test --reporter expanded
+      - run: dart compile js tool/web_smoke.dart -o /tmp/replicate-web.js
+      - if: matrix.sdk == '3.14.5'
+        run: dart pub publish --dry-run
+
+  publish:
+    needs: verify
+    if: github.repository == 'anasfik/replicate' && github.ref == 'refs/tags/v2.0.0' && !github.event.deleted
+    permissions:
+      contents: read
+      id-token: write
+    environment: pub.dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
+        with:
+          sdk: '3.14.5'
+      - name: Publish through pub.dev trusted OIDC publishing
+        run: dart pub publish --force

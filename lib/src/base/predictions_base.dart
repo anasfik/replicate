@@ -8,21 +8,15 @@ abstract class ReplicatePredictionBase
         CancelPrediction {}
 
 abstract class CreatePredictionStream {
-  Stream<Prediction> snapshots({
-    required String id,
-  });
+  Stream<Prediction> snapshots({required String id});
 }
 
 abstract class CancelPrediction {
-  Future cancel({
-    required String id,
-  });
+  Future cancel({required String id});
 }
 
 abstract class GetPrediction {
-  Future<Prediction> get({
-    required String id,
-  });
+  Future<Prediction> get({required String id});
 }
 
 abstract class CreatePrediction {

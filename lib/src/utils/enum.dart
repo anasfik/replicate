@@ -3,11 +3,21 @@ enum PredictionStatus {
   processing,
   succeeded,
   failed,
-  canceled;
+  canceled,
+  aborted,
+  unknown;
 
-  static PredictionStatus fromResponseField(String status) {
+  bool get isTerminal =>
+      this == succeeded ||
+      this == failed ||
+      this == canceled ||
+      this == aborted;
+
+  static PredictionStatus fromResponseField(String? status) {
+    if (status == 'cancelled') return canceled;
     return PredictionStatus.values.firstWhere(
-      (statusEnum) => statusEnum.name.toLowerCase() == status.toLowerCase(),
+      (item) => item.name == status?.toLowerCase(),
+      orElse: () => unknown,
     );
   }
 }

@@ -1,33 +1,14 @@
-Note: This assumes that you have an open terminal in this directory (/example):
+# Replicate Dart example
 
-To set up this examples project:
+Set `REPLICATE_API_TOKEN` in a trusted local environment and run:
 
-1. rename the file `env.example` to `.env`
-
-```bash
-mv env.example .env
-```
-
-2. fill the `.env` file with your replicate API key:
-
-```env
-REPLICATE_API_KEY=<YOUR_API_KEY>
-```
-
-3. run:
-
-```bash
-# get packages
+```sh
 dart pub get
-
-# loads your .env file and generates the env.g.dart at lib/env/env.g.dart
-dart run build_runner build
+dart run bin/example.dart
 ```
 
-4. run the examples:
+The default only gets account metadata. An explicit `--run` flag creates
+a real model prediction and **may incur charges**. Do not use that flag in CI.
 
-```bash
-# run the example
-dart run lib/<example_file_name>
-```
-
+For Flutter, configure an authenticated backend proxy and never embed the
+Replicate API token in a distributed application. See the package README.

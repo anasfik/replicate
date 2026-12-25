@@ -1,26 +1,23 @@
 class PredictionMetrics {
   final double? predictTime;
+  final double? totalTime;
 
-  const PredictionMetrics({
-    this.predictTime,
-  });
+  const PredictionMetrics({this.predictTime, this.totalTime});
 
-  factory PredictionMetrics.fromJson(Map<String, dynamic> json) {
-    return PredictionMetrics(
-      predictTime: json['predict_time'],
-    );
-  }
-
-  @override
-  String toString() => 'PredictionMetrics(predictTime: $predictTime)';
+  factory PredictionMetrics.fromJson(Map<String, dynamic> json) =>
+      PredictionMetrics(
+        predictTime: (json['predict_time'] as num?)?.toDouble(),
+        totalTime: (json['total_time'] as num?)?.toDouble(),
+      );
 
   @override
-  bool operator ==(covariant PredictionMetrics other) {
-    if (identical(this, other)) return true;
-
-    return other.predictTime == predictTime;
-  }
-
+  String toString() =>
+      'PredictionMetrics(predictTime: $predictTime, totalTime: $totalTime)';
   @override
-  int get hashCode => predictTime.hashCode;
+  bool operator ==(Object other) =>
+      other is PredictionMetrics &&
+      other.predictTime == predictTime &&
+      other.totalTime == totalTime;
+  @override
+  int get hashCode => Object.hash(predictTime, totalTime);
 }

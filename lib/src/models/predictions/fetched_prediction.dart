@@ -1,14 +1,9 @@
-import '../../utils/enum.dart';
 import 'prediction.dart';
 
+/// Backwards-compatible type returned by [ReplicatePrediction.get].
+/// Creation now also exposes the status, output and timing fields.
 class FetchedPrediction extends Prediction {
-  final dynamic output;
-  final PredictionStatus status;
-  final DateTime? startedAt;
-  final DateTime? completedAt;
-  final Map<String, dynamic> metrics;
-
-  FetchedPrediction({
+  const FetchedPrediction({
     required super.id,
     required super.version,
     required super.urls,
@@ -17,42 +12,39 @@ class FetchedPrediction extends Prediction {
     required super.error,
     required super.logs,
     required super.model,
-    required this.completedAt,
-    required this.metrics,
-    required this.output,
-    required this.startedAt,
-    required this.status,
+    required super.completedAt,
+    required super.metrics,
+    required super.output,
+    required super.startedAt,
+    required super.status,
+    super.deadline,
+    super.dataRemoved,
+    super.source,
+    super.deployment,
+    super.errorCode,
   });
 
   factory FetchedPrediction.fromJson(Map<String, dynamic> json) {
+    final p = Prediction.fromJson(json);
     return FetchedPrediction(
-      id: json['id'],
-      version: json['version'],
-      model: json['model'],
-      input: json['input'],
-      logs: json['logs'],
-      error: json['error'],
-      urls: PredictionUrls.fromJson(json['urls']),
-      createdAt: DateTime.parse(json['created_at']),
-      completedAt: json['completed_at'] != null
-          ? DateTime.parse(json['completed_at'])
-          : null,
-      startedAt: json['started_at'] != null
-          ? DateTime.parse(json['started_at'])
-          : null,
-      metrics: json['metrics'],
-      output: json['output'],
-      status: PredictionStatus.fromResponseField(json['status']),
+      id: p.id,
+      version: p.version,
+      urls: p.urls,
+      createdAt: p.createdAt,
+      input: p.input,
+      error: p.error,
+      logs: p.logs,
+      model: p.model,
+      completedAt: p.completedAt,
+      metrics: p.metrics,
+      output: p.output,
+      startedAt: p.startedAt,
+      status: p.status,
+      deadline: p.deadline,
+      dataRemoved: p.dataRemoved,
+      source: p.source,
+      deployment: p.deployment,
+      errorCode: p.errorCode,
     );
   }
-
-  @override
-  List<Object?> get props => [
-        ...super.props,
-        completedAt,
-        metrics,
-        output,
-        startedAt,
-        status,
-      ];
 }

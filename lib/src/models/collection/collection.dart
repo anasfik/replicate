@@ -1,4 +1,4 @@
-import '../../../replicate.dart';
+import '../model/model.dart';
 
 class ModelsCollection {
   /// The name of the collection.
@@ -9,6 +9,7 @@ class ModelsCollection {
 
   /// The description of the collection.
   final String description;
+  final String? fullDescription;
 
   /// The models list in the collection, as a [List] of [ReplicateModel].
   final List<ReplicateModel> models;
@@ -18,15 +19,17 @@ class ModelsCollection {
     required this.slug,
     required this.description,
     required this.models,
+    this.fullDescription,
   });
 
   factory ModelsCollection.fromJson(Map<String, dynamic> json) {
     return ModelsCollection(
       name: json['name'],
       slug: json['slug'],
-      description: json['description'],
+      description: json['description'] as String? ?? '',
+      fullDescription: json['full_description'] as String?,
       models: List.generate(
-        json['models'].length,
+        (json['models'] as List? ?? const []).length,
         (index) => ReplicateModel.fromJson(json['models'][index]),
       ),
     );

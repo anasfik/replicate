@@ -1,33 +1,11 @@
 import 'dart:developer' as dev;
 
+/// Legacy logging toggle. No secrets, request payloads, response bodies or
+/// signed URLs should be written by the SDK.
 class ReplicateLogger {
-  static bool _isActive = true;
-
-  static set isActive(bool newValue) {
-    _isActive = newValue;
-  }
-
-  static void log(message) {
-    if (!_isActive) {
-      return;
-    }
-
-    dev.log(message, name: 'Replicate');
-  }
-
-  static void logRequestStart(String url) {
-    log("request started from/to: $url.");
-  }
-
-  static void logRequestEnd(String url) {
-    log("request from/to: $url end.");
-  }
-
-  static void logPredictionTermination(String id) {
-    log("prediction with id: $id terminated, polling stopped.");
-  }
-
-  static void logRequestPayload(String to, Map<String, dynamic> body) {
-    log("request payload to: $to, body: $body.");
+  static bool _isActive = false;
+  static set isActive(bool enabled) => _isActive = enabled;
+  static void logRequest(String method, int status) {
+    if (_isActive) dev.log('$method: $status', name: 'Replicate');
   }
 }

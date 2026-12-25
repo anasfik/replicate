@@ -1,3 +1,18 @@
+## 2.0.0 (unreleased)
+
+- Align API authentication, endpoints, request headers and model identifiers
+  with Replicate's current public OpenAPI schema.
+- Introduce independently configured clients and a tokenless backend proxy.
+- Fix null/removed prediction data, logs and metrics decoding; preserve HTTP
+  errors separately from failed model predictions.
+- Restore polling, typed terminal statuses, prediction pagination and add SSE.
+- Add modern model search/metadata, deployments, trainings, files, collections,
+  account, hardware and default webhook secret lookups.
+- Update Dart/HTTP dependencies and replace stale live tests with deterministic
+  mock-HTTP tests. No live API calls are required.
+- Migration: Dart >=3.3, new terminal/unknown enum values; legacy singleton and
+  statsCode/cancel APIs retained. Not published yet.
+
 ## 1.0.0
 
 - Added the rest of models methods.

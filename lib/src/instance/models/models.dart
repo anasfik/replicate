@@ -1,168 +1,116 @@
-import 'package:meta/meta.dart';
-import 'package:replicate/src/network/builder/endpoint_url.dart';
-import 'package:replicate/src/network/http_client.dart';
-
 import '../../base/models_base.dart';
 import '../../models/collection/collection.dart';
 import '../../models/model/model.dart';
 import '../../models/model/version.dart';
+import '../../models/paginated.dart';
+import '../../models/predictions/prediction.dart';
+import '../../network/http_client.dart';
 
 class ReplicateModels implements ReplicateModelsBase {
-  /// Gets a single model, based on it's owner and name, and returns it as a [ReplicateModel].
-  ///
-  ///
-  /// [modelOwner] is the username of the model owner.
-  ///
-  ///
-  /// [modelNme] is the name of the model.
-  ///
-  /// ```dart
-  /// ReplicateModel model = await Replicate.instance.models.get(
-  ///  modelOwner: "replicate",
-  /// modelNme: "hello-world",
-  /// );
-  /// print(model);
-  /// ```
+  final ReplicateHttpClient _http;
+  ReplicateModels([ReplicateHttpClient? transport])
+      : _http = transport ?? ReplicateHttpClient.legacy();
+
   @override
   Future<ReplicateModel> get({
     required String modelOwner,
     required String modelName,
-  }) async {
-    return await ReplicateHttpClient.get<ReplicateModel>(
-        from: EndpointUrlBuilder.build(["models", modelOwner, modelName]),
-        onSuccess: (Map<String, dynamic> response) {
-          return ReplicateModel.fromJson(response);
-        });
-  }
+  }) async =>
+      ReplicateModel.fromJson(
+          await _http.object('GET', ['models', modelOwner, modelName]));
 
-  /// Gets a model's versions as a paginated list, based on it's owner and name.
-  /// if you want to get a specific version, use [version].
-  ///
-  ///
-  /// [modelOwner] is the username of the model owner.
-  ///
-  ///
-  /// [modelNme] is the name of the model.
-  ///
-  /// ```dart
-  /// final modelVersions = await ReplicateModels().versions(
-  /// modelOwner: "replicate",
-  /// modelNme: "hello-world",
-  /// );
-  /// print(modelVersions.results);
-  ///
-  /// if (modelVersions.hasNextPage) {
-  ///  final nextPage = await modelVersions.next();
-  ///  print(nextPage.results);
-  /// }
-  /// ```
-  // @override
-  // Future<PaginatedModels> versions({
-  //   required String modelOwner,
-  //   required String modelNme,
-  // }) async {
-  //   return await listModelsFromApiLink(
-  //     EndpointUrlBuilder.build(["models", modelOwner, modelNme, "versions"]),
-  //   );
-  // }
+  Future<ReplicatePage<ReplicateModel>> list(
+          {String? sortBy, String? sortDirection}) async =>
+      ReplicatePage.fromJson(
+          await _http.object('GET', [
+            'models'
+          ], query: {
+            if (sortBy != null) 'sort_by': sortBy,
+            if (sortDirection != null) 'sort_direction': sortDirection,
+          }),
+          ReplicateModel.fromJson,
+          _http);
 
-  /// Loads a Collection of models, based on it's slug.
-  /// if you want to get a specific model, use [get].
-  /// if you want to get a paginated list of models, use [list].
-  /// if you want to get a model's versions, use [versions].
-  /// if you want to get a specific version, use [version].
-  ///
-  /// [collectionSlug] is the slug of the collection.
-  ///
-  /// ```dart
-  /// final collection = await Replicate.instance.models.collection(
-  /// collectionSlug: "super-resolution",
-  /// );
-  ///
-  /// print(collection.models); // ...
-  /// ```
+  Future<ReplicateModel> create({
+    required String owner,
+    required String name,
+    required String visibility,
+    required String hardware,
+    String? description,
+    String? githubUrl,
+    String? paperUrl,
+    String? licenseUrl,
+    String? coverImageUrl,
+  }) async =>
+      ReplicateModel.fromJson(await _http.object('POST', [
+        'models'
+      ], body: {
+        'owner': owner,
+        'name': name,
+        'visibility': visibility,
+        'hardware': hardware,
+        if (description != null) 'description': description,
+        if (githubUrl != null) 'github_url': githubUrl,
+        if (paperUrl != null) 'paper_url': paperUrl,
+        if (licenseUrl != null) 'license_url': licenseUrl,
+        if (coverImageUrl != null) 'cover_image_url': coverImageUrl,
+      }));
+
+  Future<ReplicateModel> update({
+    required String modelOwner,
+    required String modelName,
+    required JsonObject changes,
+  }) async =>
+      ReplicateModel.fromJson(await _http
+          .object('PATCH', ['models', modelOwner, modelName], body: changes));
+
+  Future<void> deleteModel(
+          {required String modelOwner, required String modelName}) =>
+      _http.delete(['models', modelOwner, modelName]);
+
   @override
-  Future<ModelsCollection> collection({
-    required String collectionSlug,
-  }) async {
-    return await ReplicateHttpClient.get(
-      from: EndpointUrlBuilder.build(["collections", collectionSlug]),
-      onSuccess: (Map<String, dynamic> response) {
-        return ModelsCollection.fromJson(response);
-      },
-    );
-  }
+  Future<ModelsCollection> collection({required String collectionSlug}) async =>
+      ModelsCollection.fromJson(
+          await _http.object('GET', ['collections', collectionSlug]));
 
-  /// Deletes an owned model version, based on it's owner and name.
-  /// if you want to get a specific version, use [version].
-  /// if you want to get a list of versions, use [versions].
-  ///
-  ///
-  /// [modelOwner] is the username of the model owner.
-  ///
-  ///
-  /// [modelNme] is the name of the model.
-  ///
-  ///
-  /// [versionId] is the id of the version.
-  ///
-  ///
-  /// ```dart
-  /// await Replicate.instance.models.delete(
-  ///  modelOwner: "/* Owner */",
-  ///  modelNme: "/* Model Name */",
-  ///  versionId: "/* Version Id */",
-  /// );
-  /// ```
   @override
-  Future<void> delete(
-      {required String modelOwner,
-      required String modelName,
-      required String versionId}) async {
-    return await ReplicateHttpClient.delete(
-      from: EndpointUrlBuilder.build(
-          ["models", modelOwner, modelName, "versions", versionId]),
-      onSuccess: () {
-        return;
-      },
-    );
-  }
+  Future<void> delete({
+    required String modelOwner,
+    required String modelName,
+    required String versionId,
+  }) =>
+      _http.delete(['models', modelOwner, modelName, 'versions', versionId]);
 
-  /// Gets a single model version, based on it's owner, name, and version id, and returns it as a [PaginationModel].
-  ///
-  /// if you want to get a list of versions, use [versions].
-  ///
-  ///
-  /// [modelOwner] is the username of the model owner.
-  ///
-  ///
-  /// [modelNme] is the name of the model.
-  ///
-  ///
-  /// [versionId] is the id of the version.
-  ///
-  ///
-  /// ```dart
-  /// PaginationModel modelVersion = await Replicate.instance.models.version(
-  ///  modelOwner: "replicate",
-  ///  modelNme: "hello-world",
-  ///  versionId: "5c7d5dc6dd8bf75c1acaa8565735e7986bc5b66206b55cca93cb72c9bf15ccaa",
-  /// );
-  ///
-  /// print(modelVersion.id); // ...
-  /// ```
   @override
   Future<ReplicateModelVersion> version({
     required String modelOwner,
     required String modelName,
     required String versionId,
-  }) async {
-    return await ReplicateHttpClient.get<ReplicateModelVersion>(
-      from: EndpointUrlBuilder.build(
-          ["models", modelOwner, modelName, "versions", versionId]),
-      onSuccess: (Map<String, dynamic> response) {
-        return ReplicateModelVersion.fromJson(response);
-      },
-    );
-  }
+  }) async =>
+      ReplicateModelVersion.fromJson(await _http.object(
+          'GET', ['models', modelOwner, modelName, 'versions', versionId]));
+
+  Future<ReplicatePage<ReplicateModelVersion>> versions({
+    required String modelOwner,
+    required String modelName,
+  }) async =>
+      ReplicatePage.fromJson(
+          await _http
+              .object('GET', ['models', modelOwner, modelName, 'versions']),
+          ReplicateModelVersion.fromJson,
+          _http);
+
+  Future<ReplicatePage<Prediction>> examples({
+    required String modelOwner,
+    required String modelName,
+  }) async =>
+      ReplicatePage.fromJson(
+          await _http
+              .object('GET', ['models', modelOwner, modelName, 'examples']),
+          Prediction.fromJson,
+          _http);
+
+  Future<String> readme(
+          {required String modelOwner, required String modelName}) =>
+      _http.text(['models', modelOwner, modelName, 'readme']);
 }

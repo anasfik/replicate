@@ -14,6 +14,7 @@ class ReplicateModel extends Equatable {
   final int runCount;
   final String? coverImageUrl;
   final FetchedPrediction? defaultExample;
+  final bool? isOfficial;
 
   ReplicateModel({
     required this.url,
@@ -28,6 +29,7 @@ class ReplicateModel extends Equatable {
     required this.runCount,
     required this.coverImageUrl,
     required this.defaultExample,
+    this.isOfficial,
   });
 
   factory ReplicateModel.fromJson(Map<String, dynamic> json) {
@@ -35,7 +37,7 @@ class ReplicateModel extends Equatable {
       url: json['url'],
       owner: json['owner'],
       name: json['name'],
-      description: json['description'],
+      description: json['description'] as String? ?? '',
       visibility: json['visibility'],
       githubUrl: json['github_url'],
       paperUrl: json['paper_url'],
@@ -45,7 +47,8 @@ class ReplicateModel extends Equatable {
       defaultExample: json['default_example'] != null
           ? FetchedPrediction.fromJson(json['default_example'])
           : null,
-      runCount: json['run_count'],
+      runCount: json['run_count'] as int? ?? 0,
+      isOfficial: json['is_official'] as bool?,
     );
   }
 
@@ -60,5 +63,9 @@ class ReplicateModel extends Equatable {
         paperUrl,
         licenseUrl,
         latestVersion,
+        runCount,
+        coverImageUrl,
+        defaultExample,
+        isOfficial,
       ];
 }

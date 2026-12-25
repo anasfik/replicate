@@ -1,18 +1,19 @@
 name: replicate
-version: 1.0.0
-description: A community-maintained Dart client package for Replicate.com, this package let you interact with Replicate.com APIs and create predictions from the available machine learning models.
+version: 2.0.0
+description: Community-maintained Dart and Flutter client for Replicate's HTTP API, including predictions, streaming, models, deployments, training and files.
 repository: https://github.com/anasfik/replicate
+issue_tracker: https://github.com/anasfik/replicate/issues
+documentation: https://github.com/anasfik/replicate#readme
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
-  path: ^1.8.3
-  http: ^0.13.5
-  meta: ^1.9.0
-  collection: ^1.17.1
+  http: ^1.2.2
+  http_parser: ^4.0.2
+  meta: '>=1.8.0 <2.0.0'
   equatable: ^2.0.5
 
 dev_dependencies:
-  lints: ^2.0.0
-  test: ^1.16.0
+  lints: ^3.0.0
+  test: ^1.25.0

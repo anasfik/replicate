@@ -1,126 +1,144 @@
-import 'package:meta/meta.dart';
-import 'package:replicate/src/instance/predictions/stream/predictions.dart';
-import 'package:replicate/src/models/predictions/prediction.dart';
-import 'package:replicate/src/network/builder/endpoint_url.dart';
-import 'package:replicate/src/network/http_client.dart';
-
+import 'dart:async';
 import '../../base/predictions_base.dart';
+import '../../models/paginated.dart';
 import '../../models/predictions/fetched_prediction.dart';
+import '../../models/predictions/prediction.dart';
+import '../../models/predictions/stream_event.dart';
+import '../../network/http_client.dart';
+import '../../utils/enum.dart';
 
-/// This is the responsible member of the Replicate's predictions API, where you can call the methods to create, get, list and cancel predictions.
 class ReplicatePrediction implements ReplicatePredictionBase {
-  /// This is a registry of all the predictions streams that are used, so we can manage each one of them.
-  // final Map<String, PredictionStream> _predictionsStreamRegistry = {};
+  final ReplicateHttpClient _http;
+  ReplicatePrediction([ReplicateHttpClient? transport])
+      : _http = transport ?? ReplicateHttpClient.legacy();
 
-  /// Cancels a prediction by it's [id], this will stop the prediction from running.
-  ///
-  /// Example:
-  /// ```dart
-  /// Replicate.instance.predictions.cancel(id: "prediction-id");
-  /// ```
   @override
-  Future cancel({
-    required String id,
-  }) {
-    return ReplicateHttpClient.post(
-      to: EndpointUrlBuilder.build(['predictions', id, 'cancel']),
-      onSuccess: (Map<String, dynamic> response) {
-        return response;
-      },
-    );
-  }
+  Future<Map<String, dynamic>> cancel({required String id}) =>
+      _http.object('POST', ['predictions', id, 'cancel']);
 
-  /// Creates a prediction, this will start the prediction process based on the model [version] and the [input] provided, then it will return a [Prediction] object.
-  ///
-  /// set [webhookCompleted] to a HTTPS URLS where you want to receive a webhook
-  /// when the prediction is completed.
-  ///
-  /// Example:
-  /// ```dart
-  /// Replicate.instance.predictions.create(
-  ///  version: "version-id",
-  /// input: {
-  ///  "image": "https://example.com/image.jpg"
-  /// },
-  /// webhookCompleted: "https://example.com/webhook"
-  /// );
-  /// ```
+  Future<Prediction> cancelPrediction({required String id}) async =>
+      Prediction.fromJson(await cancel(id: id));
+
   @override
   Future<Prediction> create({
     required String version,
     required Map<String, dynamic> input,
     String? webhook,
     List<String>? webhookEventsFilter,
+    bool wait = false,
+    int? waitSeconds,
+    String? cancelAfter,
   }) {
-    return ReplicateHttpClient.post(
-      to: EndpointUrlBuilder.build(['predictions']),
+    if (version.isEmpty) throw ArgumentError.value(version);
+    return _create(['predictions'], input,
+        version: version,
+        webhook: webhook,
+        webhookEventsFilter: webhookEventsFilter,
+        wait: wait,
+        waitSeconds: waitSeconds,
+        cancelAfter: cancelAfter);
+  }
+
+  /// Dedicated official-model endpoint; no version is required.
+  Future<Prediction> createForModel({
+    required String modelOwner,
+    required String modelName,
+    required Map<String, dynamic> input,
+    String? webhook,
+    List<String>? webhookEventsFilter,
+    bool wait = false,
+    int? waitSeconds,
+    String? cancelAfter,
+  }) =>
+      _create(['models', modelOwner, modelName, 'predictions'], input,
+          webhook: webhook,
+          webhookEventsFilter: webhookEventsFilter,
+          wait: wait,
+          waitSeconds: waitSeconds,
+          cancelAfter: cancelAfter);
+
+  Future<Prediction> createForDeployment({
+    required String deploymentOwner,
+    required String deploymentName,
+    required Map<String, dynamic> input,
+    String? webhook,
+    List<String>? webhookEventsFilter,
+    bool wait = false,
+    int? waitSeconds,
+    String? cancelAfter,
+  }) =>
+      _create(['deployments', deploymentOwner, deploymentName, 'predictions'],
+          input,
+          webhook: webhook,
+          webhookEventsFilter: webhookEventsFilter,
+          wait: wait,
+          waitSeconds: waitSeconds,
+          cancelAfter: cancelAfter);
+
+  Future<Prediction> _create(
+    List<String> path,
+    Map<String, dynamic> input, {
+    String? version,
+    String? webhook,
+    List<String>? webhookEventsFilter,
+    bool wait = false,
+    int? waitSeconds,
+    String? cancelAfter,
+  }) async {
+    if (waitSeconds != null && (waitSeconds < 1 || waitSeconds > 60)) {
+      throw ArgumentError.value(
+          waitSeconds, 'waitSeconds', 'Expected 1–60 seconds');
+    }
+    if (webhookEventsFilter != null && webhook == null) {
+      throw ArgumentError('webhookEventsFilter requires a webhook URL.');
+    }
+    final response = await _http.object(
+      'POST',
+      path,
       body: {
-        'version': version,
+        if (version != null) 'version': version,
         'input': input,
+        if (webhook != null) 'webhook': webhook,
+        if (webhookEventsFilter != null)
+          'webhook_events_filter': webhookEventsFilter,
       },
-      onSuccess: (Map<String, dynamic> response) {
-        return Prediction.fromJson(response);
+      headers: {
+        if (waitSeconds != null)
+          'Prefer': 'wait=$waitSeconds'
+        else if (wait)
+          'Prefer': 'wait',
+        if (cancelAfter != null) 'Cancel-After': cancelAfter,
       },
     );
+    return Prediction.fromJson(response);
   }
 
-  /// Gets a prediction by it's id, this will return a [Prediction] object.
-  /// Example:
-  /// ```dart
-  /// Replicate.instance.predictions.get(id: "prediction-id");
-  /// ```
   @override
-  Future<FetchedPrediction> get({required String id}) async {
-    return await ReplicateHttpClient.get(
-      from: EndpointUrlBuilder.build(['predictions', id]),
-      onSuccess: (Map<String, dynamic> response) {
-        return FetchedPrediction.fromJson(response);
-      },
-    );
-  }
+  Future<FetchedPrediction> get({required String id}) async =>
+      FetchedPrediction.fromJson(
+          await _http.object('GET', ['predictions', id]));
 
-  /// Gets a stream of a prediction updates by it's id, this will return a stream of the [Prediction] object.
-  /// This stream is based on polling, so it will poll the prediction status every [pollingInterval] seconds.
-  ///
-  /// by default, it will only trigger a new event if the prediction status changes, you can change this behavior by setting [shouldTriggerOnlyStatusChanges] to false.
-  ///
-  /// by default, it will stop polling the prediction status when the prediction is terminated, you can change this behavior by setting  [stopPollingRequestsOnPredictionTermination] to false.
-  ///
-  /// A prediction is considered terminated when it's status is [PredictionStatus.succeeded], [PredictionStatus.failed] or [PredictionStatus.cancelled].
-  ///
-  /// Example:
-  /// ```dart
-  /// Stream<Prediction> stream = Replicate.instance.predictions.snapshots(id: "prediction-id");
-  ///
-  /// stream.listen((prediction) {
-  /// print(prediction);
-  /// });
-  /// ```
-  ///
-  /// Example with custom polling interval:
-  /// ```dart
-  /// Stream<Prediction> stream = Replicate.instance.predictions.snapshots(
-  /// id: "prediction-id",
-  /// pollingInterval: const Duration(seconds: 5),
-  /// );
-  ///
-  /// stream.listen((prediction) {
-  /// print(prediction);
-  /// });
-  /// ```
-  ///
-  /// Example with custom polling interval and shouldTriggerOnlyStatusChanges set to false:
-  /// ```dart
-  /// Stream<Prediction> stream = Replicate.instance.predictions.snapshots(
-  /// id: "prediction-id",
-  /// pollingInterval: const Duration(seconds: 5),
-  /// shouldTriggerOnlyStatusChanges: false,
-  /// );
-  ///
-  /// stream.listen((prediction) {
-  /// print(prediction);
-  /// });
-  /// ```
+  Future<ReplicatePage<Prediction>> list({
+    DateTime? createdAfter,
+    DateTime? createdBefore,
+    String? source,
+  }) async =>
+      ReplicatePage.fromJson(
+          await _http.object('GET', [
+            'predictions'
+          ], query: {
+            if (createdAfter != null)
+              'created_after': createdAfter.toUtc().toIso8601String(),
+            if (createdBefore != null)
+              'created_before': createdBefore.toUtc().toIso8601String(),
+            if (source != null) 'source': source,
+          }),
+          Prediction.fromJson,
+          _http);
+
+  /// Immediate first fetch, then non-overlapping polling. Canceling a
+  /// subscription cancels the pending timer; any already in-flight request
+  /// is ignored. Errors terminate rather than silently retrying.
   @override
   Stream<Prediction> snapshots({
     required String id,
@@ -128,110 +146,140 @@ class ReplicatePrediction implements ReplicatePredictionBase {
     bool shouldTriggerOnlyStatusChanges = true,
     bool stopPollingRequestsOnPredictionTermination = true,
   }) {
-    return Stream.empty();
-    // if (_predictionsStreamRegistry.containsKey(id)) {
-    //   return _predictionsStreamRegistry[id]!.stream;
-    // } else {
-    //   final predictionStream = PredictionStream(
-    //     pollingCallback: () async {
-    //       return await get(id: id);
-    //     },
-    //     pollingInterval: pollingInterval,
-    //     shouldTriggerOnlyStatusChanges: shouldTriggerOnlyStatusChanges,
-    //     stopPollingRequestsOnPredictionTermination:
-    //         stopPollingRequestsOnPredictionTermination,
-    //   );
+    if (pollingInterval <= Duration.zero) {
+      throw ArgumentError.value(pollingInterval);
+    }
+    late StreamController<Prediction> controller;
+    Timer? timer;
+    var stopped = false;
+    var inFlight = false;
+    PredictionStatus? previous;
 
-    //   _predictionsStreamRegistry[id] = predictionStream;
-    //   return predictionStream.stream;
-    // }
+    void stop() {
+      stopped = true;
+      timer?.cancel();
+    }
+
+    late Future<void> Function() poll;
+
+    void schedule() {
+      if (!stopped && !controller.isPaused && !inFlight) {
+        timer?.cancel();
+        timer = Timer(pollingInterval, poll);
+      }
+    }
+
+    poll = () async {
+      if (stopped || inFlight || controller.isPaused) return;
+      inFlight = true;
+      try {
+        final prediction = await get(id: id);
+        if (stopped) return;
+        final changed = previous != prediction.status;
+        if (!shouldTriggerOnlyStatusChanges || changed) {
+          controller.add(prediction);
+        }
+        previous = prediction.status;
+        if (prediction.isTerminated &&
+            stopPollingRequestsOnPredictionTermination) {
+          stop();
+          unawaited(controller.close());
+        }
+      } catch (error, stack) {
+        if (!stopped) {
+          controller.addError(error, stack);
+          stop();
+          unawaited(controller.close());
+        }
+      } finally {
+        inFlight = false;
+        schedule();
+      }
+    };
+    controller = StreamController<Prediction>(
+      onListen: () {
+        unawaited(poll());
+      },
+      onPause: () {
+        timer?.cancel();
+      },
+      onResume: schedule,
+      onCancel: stop,
+    );
+    return controller.stream;
   }
 
-  /// Gets a stream of a prediction status updates by it's id, this will return a stream of the [PredictionStatus] object.
-  ///
-  /// This stream is based on polling, so it will poll the prediction status every [pollingInterval] seconds.
-  ///
-  /// Example:
-  /// ```dart
-  /// Stream<PredictionStatus> statusStream = Replicate.instance.predictions.statusSnapshots(id: "prediction-id");
-  ///
-  /// statusStream.listen((status) {
-  ///  print(status);
-  /// });
-  /// ```
+  Stream<PredictionStatus> statusSnapshots({
+    required String id,
+    Duration pollingInterval = const Duration(seconds: 3),
+  }) =>
+      snapshots(id: id, pollingInterval: pollingInterval).map((p) => p.status);
 
-  // Stream<PredictionStatus> statusSnapshots({
-  //   required String id,
-  //   Duration pollingInterval = const Duration(seconds: 3),
-  // }) {
-  //   return snapshots(
-  //     id: id,
-  //     pollingInterval: pollingInterval,
-  //     shouldTriggerOnlyStatusChanges: true,
-  //   ).asyncMap<PredictionStatus>((prediction) {
-  //     return prediction.status;
-  //   });
-  // }
-
-  /// Gets a stream of a prediction logs updates by it's id, this will return a stream of [String].
-  ///
-  /// This stream is based on polling, so it will poll the prediction status every [pollingInterval] seconds.
-  ///
-  /// by default, it will only trigger a new event if the prediction status changes, you can change this behavior by setting [shouldTriggerOnlyStatusChanges] to false.
-  ///
-  /// by default, it will stop polling the prediction status when the prediction is terminated, you can change this behavior by setting  [stopPollingRequestsOnPredictionTermination] to false.
-  ///
-  /// A prediction is considered terminated when it's status is [PredictionStatus.succeeded], [PredictionStatus.failed] or [PredictionStatus.cancelled].
-  ///
-  /// Example:
-  /// ```dart
-  /// Stream<String> logsStream = Replicate.instance.predictions.logsSnapshots(id: "prediction-id");
-  ///
-  /// logsStream.listen((logs) {
-  /// print(logs);
-  /// });
-  /// ```
-  ///
-  /// Example with custom polling interval:
-  /// ```dart
-  /// Stream<String> logsStream = Replicate.instance.predictions.logsSnapshots(
-  /// id: "prediction-id",
-  /// pollingInterval: const Duration(seconds: 5),
-  /// );
-  ///
-  /// logsStream.listen((logs) {
-  /// print(logs);
-  /// });
-  /// ```
-  ///
-  /// Example with custom polling interval and shouldTriggerOnlyStatusChanges set to false:
-  /// ```dart
-  /// Stream<String> logsStream = Replicate.instance.predictions.logsSnapshots(
-  /// id: "prediction-id",
-  /// pollingInterval: const Duration(seconds: 5),
-  /// shouldTriggerOnlyStatusChanges: false,
-  /// );
-  ///
-  /// logsStream.listen((logs) {
-  /// print(logs);
-  /// });
-  /// ```
   Stream<String> logsSnapshots({
     required String id,
     Duration pollingInterval = const Duration(seconds: 3),
     bool shouldTriggerOnlyStatusChanges = false,
     bool stopPollingRequestsOnPredictionTermination = true,
-  }) {
-    return Stream.empty();
+  }) =>
+      snapshots(
+        id: id,
+        pollingInterval: pollingInterval,
+        shouldTriggerOnlyStatusChanges: shouldTriggerOnlyStatusChanges,
+        stopPollingRequestsOnPredictionTermination:
+            stopPollingRequestsOnPredictionTermination,
+      ).map((p) => p.logs ?? '');
 
-    // return snapshots(
-    // id: id,
-    // pollingInterval: pollingInterval,
-    // shouldTriggerOnlyStatusChanges: shouldTriggerOnlyStatusChanges,
-    // stopPollingRequestsOnPredictionTermination:
-    // stopPollingRequestsOnPredictionTermination,
-    // ).asyncMap<String>((prediction) {
-    // return prediction.logs;
-    // });
+  /// Wait for one prediction to reach any terminal status.
+  /// A local timeout stops waiting, not the remote prediction.
+  Future<Prediction> waitFor(
+    String id, {
+    Duration pollingInterval = const Duration(seconds: 3),
+    Duration timeout = const Duration(minutes: 10),
+  }) async {
+    if (timeout <= Duration.zero) throw ArgumentError.value(timeout);
+    final completer = Completer<Prediction>();
+    late final StreamSubscription<Prediction> subscription;
+    final timer = Timer(timeout, () {
+      if (!completer.isCompleted) {
+        completer.completeError(
+            TimeoutException('Prediction wait timed out.', timeout));
+      }
+    });
+    subscription = snapshots(id: id, pollingInterval: pollingInterval).listen(
+      (value) {
+        if (value.isTerminated && !completer.isCompleted) {
+          completer.complete(value);
+        }
+      },
+      onError: (Object e, StackTrace st) {
+        if (!completer.isCompleted) completer.completeError(e, st);
+      },
+      onDone: () {
+        if (!completer.isCompleted) {
+          completer.completeError(
+              StateError('Polling ended before a terminal state.'));
+        }
+      },
+    );
+    try {
+      return await completer.future;
+    } finally {
+      timer.cancel();
+      await subscription.cancel();
+    }
+  }
+
+  /// True SSE model output streaming, distinct from polling snapshots.
+  Stream<PredictionStreamEvent> stream(Prediction prediction) async* {
+    final url = prediction.urls.stream;
+    if (url == null || url.isEmpty) {
+      throw StateError('This prediction does not expose a stream URL.');
+    }
+    final response = await _http.openStream(url);
+    await for (final event in PredictionStreamEvent.decode(response.stream)) {
+      yield event;
+      if (event.event == 'done') return;
+    }
+    throw const FormatException('Replicate SSE ended before a done event.');
   }
 }

@@ -1,4 +1,4 @@
-## 2.0.0 (unreleased)
+## 2.0.0
 
 - Align API authentication, endpoints, request headers and model identifiers
   with Replicate's current public OpenAPI schema.
@@ -11,7 +11,7 @@
 - Update Dart/HTTP dependencies and replace stale live tests with deterministic
   mock-HTTP tests. No live API calls are required.
 - Migration: Dart >=3.3, new terminal/unknown enum values; legacy singleton and
-  statsCode/cancel APIs retained. Not published yet.
+  statsCode/cancel APIs retained.
 
 ## 1.0.0
 

@@ -15,7 +15,7 @@ dart pub add replicate
 flutter pub add replicate
 ```
 
-This branch proposes version 2.0.0 and requires Dart 3.3 or newer. It has not been published yet.
+Version 2.0.0 requires Dart 3.3 or newer.
 
 ## Authentication and security
 
